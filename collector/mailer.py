@@ -19,7 +19,8 @@ def gmail_password(account: str) -> str | None:
         ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account, "-w"],
         capture_output=True, text=True,
     )
-    return found.stdout.strip() or None
+    # Google shows the app password as four groups of four letters; the spaces are not part of it.
+    return found.stdout.strip().replace(" ", "") or None
 
 
 def day_label(d) -> str:
