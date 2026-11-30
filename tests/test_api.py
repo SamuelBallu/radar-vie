@@ -126,3 +126,17 @@ def test_interviews_are_validated_and_agents_cannot_overwrite_them(owner, agent)
     owner.patch("/api/offers/245148", json={"entretiens": ["2026-11-27"]})
     again = agent.put("/api/offers/245148", json=OFFER | {"entretiens": [], "score": 80}).json()
     assert again["entretiens"] == ["2026-11-27"] and again["score"] == 80
+
+
+def test_pass_everything_left_to_sort_and_undo(owner, agent):
+    for i in ("1", "2", "3"):
+        agent.put(f"/api/offers/{i}", json=OFFER | {"id": i})
+    owner.patch("/api/offers/2", json={"statut": "validee"})
+    moved = owner.post("/api/offers/bulk-status", json={"ids": ["1", "2", "3"], "statut": "passee", "depuis": "a_trier"}).json()
+    assert sorted(o["id"] for o in moved) == ["1", "3"]  # the validated one is never touched
+    statuses = {o["id"]: o["statut"] for o in owner.get("/api/offers").json()}
+    assert statuses == {"1": "passee", "2": "validee", "3": "passee"}
+    back = owner.post("/api/offers/bulk-status", json={"ids": ["1", "3"], "statut": "a_trier", "depuis": "passee"}).json()
+    assert sorted(o["statut"] for o in back) == ["a_trier", "a_trier"]
+    refused = owner.post("/api/offers/bulk-status", json={"ids": ["2"], "statut": "postulee", "depuis": "validee"})
+    assert refused.status_code == 422

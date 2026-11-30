@@ -158,6 +158,11 @@
   .copy { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; }
   .copy pre { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; font: inherit; background: var(--raised); border-radius: var(--radius-control); padding: 10px 12px; }
 
+  .bulk { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+  .bulk span { color: var(--muted); }
+  .bulk.done { background: var(--pill-pos-bg); border-color: transparent; }
+  .bulk.done span { color: var(--pill-pos-ink); font-weight: 500; }
+  .bulk .note { margin: 0; }
   .interviews { margin-top: 20px; padding: 14px 16px; background: var(--raised); border-radius: var(--radius-card); }
   .interviews h3 { margin-bottom: 4px; }
   .itv-status { color: var(--muted); }
@@ -311,7 +316,7 @@
     4: "Royaume-Uni, Irlande, Australie, Nouvelle-Zélande",
     5: "Italie, Norvège, Suède",
   };
-  const state = { offres: [], meta: null, docs: null, view: "a_trier", selectedId: null, reading: false, status: "loading" };
+  const state = { offres: [], meta: null, docs: null, view: "a_trier", selectedId: null, reading: false, status: "loading", lastBulk: null };
 
   const $ = (id) => document.getElementById(id);
 
@@ -393,6 +398,33 @@
     </button></li>`;
   }
 
+  // "Tout passer": once the good offers are validated, the rest of "À trier" goes to "Passées" in one go,
+  // with an undo right after.
+  function bulkBar(rows) {
+    if (state.view !== "a_trier") return "";
+    if (state.lastBulk) {
+      const n = state.lastBulk.length;
+      return `<div class="bulk done" role="status"><span>${n} offre${n > 1 ? "s" : ""} passée${n > 1 ? "s" : ""}.</span><button class="btn" id="undo-pass">Annuler</button></div>`;
+    }
+    if (rows.length < 2) return "";
+    return `<div class="bulk"><span>${rows.length} offres à trier</span><button class="btn" id="pass-all">Tout passer</button></div>`;
+  }
+
+  async function bulkMove(ids, statut, depuis, button) {
+    button.disabled = true;
+    try {
+      const moved = await api("/api/offers/bulk-status", { method: "POST", body: { ids, statut, depuis } });
+      const byId = new Map(moved.map((o) => [o.id, o]));
+      state.offres = state.offres.map((o) => byId.get(o.id) || o);
+      return moved.map((o) => o.id);
+    } catch (err) {
+      if (err instanceof SignedOut) { signedOut(); return null; }
+      button.disabled = false;
+      button.insertAdjacentHTML("afterend", `<p class="note">Le changement n'a pas été enregistré. Réessaie dans un instant.</p>`);
+      return null;
+    }
+  }
+
   function renderList() {
     const list = $("list");
     if (state.status === "error") {
@@ -401,6 +433,7 @@
     }
     if (state.status !== "ready") return;
     const rows = sorted(inView(state.view));
+    const bar = bulkBar(rows);
     if (!rows.length) {
       const msg = {
         a_trier: ["Rien à trier", "La prochaine relève passe demain à 8h. Les offres qui collent à ton profil arriveront ici et par mail."],
@@ -409,12 +442,12 @@
         refusee: ["Aucun refus", "Quand une candidature n'aboutit pas, clique sur « Refusé » : elle arrive ici, avec ses entretiens."],
         passee: ["Aucune offre passée", "Les offres que tu écartes restent ici, au cas où tu changes d'avis."],
       }[state.view];
-      list.innerHTML = `<div class="empty"><strong>${msg[0]}</strong>${msg[1]}</div>`;
+      list.innerHTML = `${bar}<div class="empty"><strong>${msg[0]}</strong>${msg[1]}</div>`;
       return;
     }
     const groups = {};
     rows.forEach((o) => { (groups[o.priorite] ||= []).push(o); });
-    list.innerHTML = Object.keys(groups).sort((a, b) => a - b).map((k) =>
+    list.innerHTML = bar + Object.keys(groups).sort((a, b) => a - b).map((k) =>
       `<section class="band"><h2>${esc(BANDS[k] || "Autres pays")}</h2><ul>${groups[k].map(rowHtml).join("")}</ul></section>`).join("");
   }
 
@@ -697,7 +730,19 @@
     if (e.target.closest("#reader-close")) { closeReader(false); return; }
     if (e.target.closest("#reader-save")) { saveReader(); return; }
     const tab = e.target.closest(".tab");
-    if (tab) { closeOffer(false); state.view = tab.dataset.view; pickFirst(); render(); return; }
+    if (tab) { closeOffer(false); state.view = tab.dataset.view; state.lastBulk = null; pickFirst(); render(); return; }
+    const passAll = e.target.closest("#pass-all");
+    if (passAll) {
+      const moved = await bulkMove(inView("a_trier").map((o) => o.id), "passee", "a_trier", passAll);
+      if (moved) { state.lastBulk = moved; closeOffer(false); pickFirst(); render(); }
+      return;
+    }
+    const undo = e.target.closest("#undo-pass");
+    if (undo && state.lastBulk) {
+      const back = await bulkMove(state.lastBulk, "a_trier", "passee", undo);
+      if (back) { state.lastBulk = null; pickFirst(); render(); }
+      return;
+    }
     const row = e.target.closest(".row[data-id]");
     if (row) { openOffer(row.dataset.id); return; }
     if (e.target.closest("#back")) { closeOffer(false); return; }

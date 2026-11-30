@@ -207,6 +207,30 @@ def patch_offer(offer_id: str, caller: Caller, conn: Db, body: Annotated[dict[st
     return offer_out(row)
 
 
+class BulkStatus(BaseModel):
+    ids: list[str]
+    statut: str
+    depuis: str  # only offers still in this status move: a page that is out of date never undoes a decision
+
+
+BULK_MOVES = {("a_trier", "passee"), ("passee", "a_trier")}  # "pass everything left", and its undo
+
+
+@app.post("/api/offers/bulk-status")
+def bulk_status(body: BulkStatus, _: Caller, conn: Db) -> list[dict]:
+    """Move many offers at once: every offer left to sort goes to "passed", or back."""
+    if (body.depuis, body.statut) not in BULK_MOVES:
+        raise HTTPException(422, "Only a_trier -> passee and its undo are allowed in bulk.")
+    if len(body.ids) > 500:
+        raise HTTPException(422, "At most 500 offers at once.")
+    rows = conn.execute(
+        """UPDATE offers SET status = %s, updated_at = now()
+           WHERE id = ANY(%s) AND status = %s RETURNING *""",
+        (body.statut, body.ids, body.depuis),
+    ).fetchall()
+    return [offer_out(r) for r in rows]
+
+
 @app.delete("/api/offers/{offer_id}", dependencies=AgentOnly)
 def delete_offer(offer_id: str, conn: Db) -> dict:
     deleted = conn.execute("DELETE FROM offers WHERE id = %s", (offer_id,)).rowcount

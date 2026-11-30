@@ -6,7 +6,7 @@ local model, store everything through the app's API, email the summary.
     uv run --extra collector python -m collector.run --ids 247753 248069 --dry-run   # specific offers
 
 The profile (criteria, skills, cities) is a private TOML file: RADAR_PROFILE, by default
-~/Desktop/ClaudeProject/VIE/veille/profil.toml. An example is in collector/profile.example.toml.
+~/.config/radar-vie/profil.toml. An example is in collector/profile.example.toml.
 """
 
 import argparse
@@ -24,7 +24,7 @@ from .scoring import load_profile, score_offer
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import radar  # noqa: E402  (the same small API client the other agents use)
 
-DEFAULT_PROFILE = Path.home() / "Desktop/ClaudeProject/VIE/veille/profil.toml"
+DEFAULT_PROFILE = Path.home() / ".config/radar-vie/profil.toml"  # outside iCloud, see scripts/launchd
 BASE = "https://mon-vie-via.businessfrance.fr"
 
 
