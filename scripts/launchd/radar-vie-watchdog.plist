@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Checks at 9:30 that the 8:00 run happened, and emails only if it did not. If the Mac is asleep then, macOS runs it when it wakes.
+     Code and profile live outside iCloud-synced folders (Desktop, Documents): macOS offloads files there,
+     and a background job is not allowed to download them back (reads fail with "Resource deadlock avoided").
+     Install: cp scripts/launchd/radar-vie-watchdog.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/radar-vie-watchdog.plist -->
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.radar-vie.watchdog</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/uv</string>
+        <string>--directory</string><string>/Users/samuelballu/Developer/radar-vie</string>
+        <string>run</string>
+        <string>python</string><string>-m</string><string>collector.watchdog</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>30</integer></dict>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>RADAR_PROFILE</key><string>/Users/samuelballu/.config/radar-vie/profil.toml</string>
+    </dict>
+    <key>StandardOutPath</key><string>/Users/samuelballu/Library/Logs/radar-vie-watchdog.log</string>
+    <key>StandardErrorPath</key><string>/Users/samuelballu/Library/Logs/radar-vie-watchdog.log</string>
+</dict>
+</plist>
