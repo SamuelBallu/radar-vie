@@ -233,12 +233,13 @@ def main(argv: list[str]) -> int:
         done.append(offer)
 
     log(f"tokens Claude : {tokens['input']} en entrée, {tokens['output']} en sortie")
-    if done and not args.dry_run:
+    if (done or problems) and not args.dry_run:  # a failure is reported too, never silent
         n = len(done)
-        subject = f"VIE · {n} lettre{'s' if n > 1 else ''} prête{'s' if n > 1 else ''}"
+        subject = f"VIE · {n} lettre{'s' if n > 1 else ''} prête{'s' if n > 1 else ''}" if n else "VIE · lettres : à vérifier"
         lines = [f"{o['titre']} · {o['entreprise']} · {o['ville']} · CV {'sobre' if o.get('cv_conseille') == 'sobre' else 'Dune'} · {o['lien']}" for o in done]
         app = profile["app_url"]
-        text_body = "\n".join([f"{subject}. Chaque lettre s'ouvre dans ton radar : {app}", ""] + lines + (["", "À signaler : " + " ".join(problems)] if problems else []))
+        intro = f"{subject}. Chaque lettre s'ouvre dans ton radar : {app}" if n else f"Aucune lettre n'a pu être faite. Ton radar : {app}"
+        text_body = "\n".join([intro, ""] + lines + (["", "À signaler : " + " ".join(problems)] if problems else []))
         html_body = "<div style=\"font-family:-apple-system,Segoe UI,sans-serif;font-size:14px;line-height:1.45\">" + \
             f"<p>{html.escape(subject)}. Chaque lettre s'ouvre dans <a href=\"{app}\">ton radar</a>.</p>" + \
             "".join(f"<p>{html.escape(line)}</p>" for line in lines) + \
