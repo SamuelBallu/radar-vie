@@ -43,7 +43,15 @@ def load_env() -> tuple[str, str]:
     return url.rstrip("/"), token
 
 
-def call(method: str, path: str, body: object = None, raw: bytes | None = None) -> object:
+class ApiError(Exception):
+    """An HTTP error from the API, raised instead of exiting when the caller asks for it (quiet=True)."""
+
+    def __init__(self, code: int, detail: str):
+        super().__init__(f"HTTP {code} {detail}")
+        self.code = code
+
+
+def call(method: str, path: str, body: object = None, raw: bytes | None = None, quiet: bool = False) -> object:
     base, token = load_env()
     headers = {"Authorization": f"Bearer {token}", "User-Agent": "radar-vie-cli"}
     data = None
@@ -57,6 +65,8 @@ def call(method: str, path: str, body: object = None, raw: bytes | None = None) 
             return json.loads(response.read() or b"null")
     except urllib.error.HTTPError as err:
         detail = err.read().decode(errors="replace")
+        if quiet:
+            raise ApiError(err.code, detail) from None
         sys.exit(f"{method} {path} failed: HTTP {err.code} {detail}")
 
 

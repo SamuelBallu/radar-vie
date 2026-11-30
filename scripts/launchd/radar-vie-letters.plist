@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Cover letters at 12:00 and 19:00 (collector/letters.py): Claude is called only when a letter is due. If the Mac is asleep then, macOS runs it when it wakes.
+     Code and profile live outside iCloud-synced folders (Desktop, Documents): macOS offloads files there,
+     and a background job is not allowed to download them back (reads fail with "Resource deadlock avoided").
+     Install: cp scripts/launchd/radar-vie-letters.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/radar-vie-letters.plist -->
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.radar-vie.letters</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/uv</string>
+        <string>--directory</string><string>/Users/samuelballu/Developer/radar-vie</string>
+        <string>run</string><string>--extra</string><string>collector</string>
+        <string>python</string><string>-m</string><string>collector.letters</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>0</integer></dict>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>RADAR_PROFILE</key><string>/Users/samuelballu/.config/radar-vie/profil.toml</string>
+    </dict>
+    <key>StandardOutPath</key><string>/Users/samuelballu/Library/Logs/radar-vie-letters.log</string>
+    <key>StandardErrorPath</key><string>/Users/samuelballu/Library/Logs/radar-vie-letters.log</string>
+</dict>
+</plist>
